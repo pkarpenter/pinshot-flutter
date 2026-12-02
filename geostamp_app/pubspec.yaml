@@ -1,0 +1,43 @@
+name: geostamp_app
+description: Pinshot – Lightweight camera app with location stamp overlay.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.5.0
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  camera: ^0.11.3
+  gal: ^3.0.0
+  permission_handler: ^13.0.1
+  geolocator: ^13.0.4
+  geocoding: ^5.0.1
+  flutter_riverpod: ^3.5.0
+  shared_preferences: ^2.3.0
+  path_provider: ^2.1.0
+  path: ^1.9.0
+  intl: ^0.20.2
+  image: ^4.3.0
+  share_plus: ^10.1.4
+  ffmpeg_kit_flutter_new: ^5.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/fonts/
+    - assets/images/pinshot_logo.jpg
+
+  fonts:
+    - family: RobotoMono
+      fonts:
+        - asset: assets/fonts/RobotoMono-Bold.ttf
+          weight: 700
