@@ -6,3 +6,7 @@
 -keep class io.flutter.** { *; }
 -keep class io.flutter.plugins.** { *; }
 -dontwarn io.flutter.embedding.**
+
+# Preserve Media3 Transformer / Effect reflection & GlEffects
+-keep class androidx.media3.** { *; }
+-dontwarn androidx.media3.**

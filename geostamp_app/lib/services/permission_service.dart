@@ -22,7 +22,7 @@ class PermissionService {
         ..._mediaPermissions,
       ];
 
-  /// Requests camera, microphone, location, and gallery permissions.
+  /// Requests all required photo and video permissions cleanly.
   Future<Map<Permission, PermissionStatus>> requestAllPermissions() async {
     final Map<Permission, PermissionStatus> results =
         <Permission, PermissionStatus>{};
@@ -38,13 +38,18 @@ class PermissionService {
     if (Platform.isIOS) {
       results[Permission.photos] = await Permission.photos.request();
     } else {
-      final PermissionStatus photosStatus = await Permission.photos.request();
-      final PermissionStatus videosStatus = await Permission.videos.request();
-      results[Permission.photos] = photosStatus;
-      results[Permission.videos] = videosStatus;
+      final Map<Permission, PermissionStatus> mediaStatuses =
+          await <Permission>[
+        Permission.photos,
+        Permission.videos,
+      ].request();
+      results.addAll(mediaStatuses);
 
-      if (!_isGrantedOrLimited(photosStatus) ||
-          !_isGrantedOrLimited(videosStatus)) {
+      final bool mediaGranted =
+          _isGrantedOrLimited(mediaStatuses[Permission.photos]) &&
+              _isGrantedOrLimited(mediaStatuses[Permission.videos]);
+
+      if (!mediaGranted) {
         results[Permission.storage] = await Permission.storage.request();
       } else {
         results[Permission.storage] = PermissionStatus.granted;
@@ -52,15 +57,6 @@ class PermissionService {
     }
 
     return results;
-  }
-
-  /// Ensures microphone permission for video audio; returns true when granted.
-  Future<bool> ensureMicrophonePermission() async {
-    PermissionStatus status = await Permission.microphone.status;
-    if (status.isGranted) return true;
-    if (status.isPermanentlyDenied || status.isRestricted) return false;
-    status = await Permission.microphone.request();
-    return status.isGranted;
   }
 
   /// Checks current statuses of tracked permissions without prompting.
@@ -74,11 +70,21 @@ class PermissionService {
   }
 
   /// Returns true when critical permissions (camera & location) are granted.
+  /// Microphone is optional so users can still capture photos if mic is denied.
   Future<bool> areAllCriticalGranted() async {
     final PermissionStatus cameraStatus = await Permission.camera.status;
     final PermissionStatus locationStatus =
         await Permission.locationWhenInUse.status;
     return cameraStatus.isGranted && locationStatus.isGranted;
+  }
+
+  /// Checks whether microphone permission is currently granted.
+  Future<bool> isMicrophoneGranted() => Permission.microphone.isGranted;
+
+  /// Requests microphone permission on demand (e.g., when switching to Video mode).
+  Future<bool> requestMicrophone() async {
+    final PermissionStatus status = await Permission.microphone.request();
+    return status.isGranted;
   }
 
   /// Returns true if a critical required permission is permanently denied.
@@ -98,7 +104,8 @@ class PermissionService {
 
     final bool storageGranted = statuses[Permission.storage]?.isGranted ?? false;
     if (storageGranted) return false;
-    return statuses[Permission.photos]?.isPermanentlyDenied ?? false;
+    return (statuses[Permission.photos]?.isPermanentlyDenied ?? false) ||
+        (statuses[Permission.videos]?.isPermanentlyDenied ?? false);
   }
 
   /// Returns the list of currently denied permissions.
@@ -109,6 +116,9 @@ class PermissionService {
 
     if (!_isGrantedOrLimited(statuses[Permission.camera])) {
       denied.add(Permission.camera);
+    }
+    if (!_isGrantedOrLimited(statuses[Permission.microphone])) {
+      denied.add(Permission.microphone);
     }
     if (!_isGrantedOrLimited(statuses[Permission.locationWhenInUse])) {
       denied.add(Permission.locationWhenInUse);
@@ -131,8 +141,10 @@ class PermissionService {
     if (Platform.isIOS) {
       return _isGrantedOrLimited(statuses[Permission.photos]);
     }
-    return _isGrantedOrLimited(statuses[Permission.photos]) ||
-        (statuses[Permission.storage]?.isGranted ?? false);
+    final bool granularGranted =
+        _isGrantedOrLimited(statuses[Permission.photos]) &&
+            _isGrantedOrLimited(statuses[Permission.videos]);
+    return granularGranted || (statuses[Permission.storage]?.isGranted ?? false);
   }
 
   /// Human-readable title for a permission.
@@ -157,16 +169,17 @@ class PermissionService {
       return 'Allow access to your camera to capture photos and videos.';
     }
     if (permission == Permission.microphone) {
-      return 'Allow access to your microphone to record audio during video capture.';
+      return 'Allow microphone access to record crisp audio with your videos.';
     }
     if (permission == Permission.locationWhenInUse ||
         permission == Permission.location) {
-      return 'Allow access to your location to add accurate location information to your photos and videos.';
+      return 'Allow access to your location to add accurate address '
+          'and coordinates to your photos and videos.';
     }
     if (permission == Permission.photos ||
         permission == Permission.videos ||
         permission == Permission.storage) {
-      return 'Allow access to save stamped photos and videos directly to your device gallery.';
+      return 'Allow access to save stamped photos and videos directly to your gallery.';
     }
     return 'Required for camera functionality.';
   }
